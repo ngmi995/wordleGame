@@ -1,0 +1,302 @@
+<meta name='viewport' content='width=device-width, initial-scale=1'/><!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Wordle: Vision One</title>
+<style>
+body {
+  font-family: 'Segoe UI', sans-serif;
+  background: linear-gradient(to right, #a8edea, #fed6e3);
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  min-height: 100vh;
+  margin: 0;
+  padding: 10px;
+}
+.game-container {
+  width: 100%;
+  max-width: 500px;
+  text-align: center;
+  background: rgba(255,255,255,0.95);
+  padding: 20px;
+  border-radius: 20px;
+  box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+}
+h1 {
+  font-size: 1.8em;
+  margin-bottom: 10px;
+  color: #ff6f61;
+  text-shadow: 1px 1px 3px #fff;
+}
+#grid {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 15px;
+}
+.row {
+  display: flex;
+  justify-content: center;
+  gap: 5px;
+}
+.tile {
+  width: 40px;
+  height: 40px;
+  background: #ddd;
+  border-radius: 5px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font-weight: bold;
+  font-size: 1.2em;
+  text-transform: uppercase;
+  transition: 0.3s;
+}
+.tile.correct { background: #6aaa64; color: white; }
+.tile.present { background: #c9b458; color: white; }
+.tile.absent { background: #787c7e; color: white; }
+.tile.flip { transform: rotateX(90deg); animation: flip 0.5s forwards; }
+@keyframes flip { 0% { transform: rotateX(0deg); } 50% { transform: rotateX(90deg); } 100% { transform: rotateX(0deg); } }
+
+#keyboard {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 5px;
+  margin-top: 10px;
+}
+.key {
+  padding: 10px 12px;
+  background: #ddd;
+  border-radius: 5px;
+  font-weight: bold;
+  cursor: pointer;
+  user-select: none;
+  transition: 0.2s;
+}
+.key.correct { background: #6aaa64; color: white; }
+.key.present { background: #c9b458; color: white; }
+.key.absent { background: #787c7e; color: white; }
+.key:hover { background: #bbb; }
+
+#message { margin-top: 10px; font-weight: bold; }
+#buttons {
+  margin-top: 15px;
+}
+button {
+  margin: 5px;
+  padding: 10px 15px;
+  background: #ff6f61;
+  color: white;
+  border: none;
+  border-radius: 5px;
+  cursor: pointer;
+}
+button:hover { background: #ff3b2f; }
+
+@media (max-width: 400px) {
+  .tile { width: 30px; height: 30px; font-size: 1em; }
+  .key { padding: 8px 10px; font-size: 0.9em; }
+}
+</style>
+</head>
+<body>
+
+<div class="game-container">
+  <h1>Wordle: Vision One 🌟</h1>
+  <div id="grid"></div>
+  <div id="keyboard"></div>
+  <div id="message"></div>
+  <div id="buttons">
+    <button id="hint" onclick="revealHint()">💡 Hint</button>
+    <button id="new-game" onclick="startNewGame()">🔄 New Game</button>
+  </div>
+</div>
+
+<script>
+const words = [
+  "alive","amazing","amaze","amazement","amazingly","attention","cheetah",
+  "cut down","destroy","destruction","destructive","die out","endanger","enough",
+  "especially","exercise","forest","forested","future","hard-working","hopefully",
+  "human","hurt","increase","instead","jungle","leopard","national","nation",
+  "nationality","nationally","nationalize","nature","natural","naturally","need",
+  "nowadays","pain","plain","protect","protection","protective","put out",
+  "recently","relative","safe","safety","safely","save","simple","take care of",
+  "together","trip","useful","usefully","useless","voluntary","volunteer",
+  "voluntarily","wild","wildlife","wonderful","wonderfully","actually","alike",
+  "attack","bacteria","blood","brain","brave","bravely","bravery","carry",
+  "cell","collect","collection","collective","collectively","create","deep",
+  "deeply","depth","defend","defence","defensive","defenceless","delicious",
+  "deliciously","different","differ","difference","differently","donate","donation",
+  "donor","drop","exercise","fact","fattening","fatty","fight","fresh","freshness",
+  "freshen","funny","go round","happen","health","healthy","healthily","heaven",
+  "interested","light","liquid","nation","neat","neighbor","observatory","orbit",
+  "planet","powerful","powerfully","pump","rocky","sign","strange","strangely",
+  "stranger","type","virus","wonder"
+];
+
+let targetWord = '';
+let maxAttempts = 8;
+let currentAttempt = 0;
+let guessedLetters = {};
+let inputValue = '';
+let hintUsed = false;
+let hintIndex = -1;
+
+const grid = document.getElementById('grid');
+const keyboardDiv = document.getElementById('keyboard');
+const message = document.getElementById('message');
+const hintBtn = document.getElementById('hint');
+
+function startNewGame() {
+  targetWord = words[Math.floor(Math.random()*words.length)].toLowerCase();
+  currentAttempt = 0;
+  guessedLetters = {};
+  inputValue = '';
+  hintUsed = false;
+  hintIndex = -1;
+  grid.innerHTML = '';
+  keyboardDiv.innerHTML = '';
+  message.textContent = '';
+  hintBtn.disabled = false;
+
+  // create rows with empty tiles
+  for(let i=0;i<maxAttempts;i++){
+    const row = document.createElement('div');
+    row.classList.add('row');
+    for(let j=0;j<targetWord.length;j++){
+      const tile = document.createElement('div');
+      tile.classList.add('tile');
+      row.appendChild(tile);
+    }
+    grid.appendChild(row);
+  }
+
+  // create keyboard
+  const keys = ['QWERTYUIOP','ASDFGHJKL','ZXCVBNM'];
+  keys.forEach(row=>{
+    row.split('').forEach(l=>{
+      const keyDiv = document.createElement('div');
+      keyDiv.classList.add('key');
+      keyDiv.textContent = l;
+      keyDiv.addEventListener('click',()=>addLetter(l.toLowerCase()));
+      keyboardDiv.appendChild(keyDiv);
+    });
+  });
+
+  ['ENTER','DEL'].forEach(k=>{
+    const keyDiv = document.createElement('div');
+    keyDiv.classList.add('key');
+    keyDiv.textContent = k;
+    keyDiv.addEventListener('click',()=>{
+      if(k==='ENTER') guessWord();
+      else deleteLetter();
+    });
+    keyboardDiv.appendChild(keyDiv);
+  });
+}
+
+function addLetter(letter){
+  if(inputValue.length<targetWord.length) {
+    inputValue += letter;
+    updateCurrentRow();
+  }
+}
+
+function deleteLetter(){
+  inputValue = inputValue.slice(0,-1);
+  updateCurrentRow();
+}
+
+function updateCurrentRow(){
+  const row = grid.children[currentAttempt];
+  for(let i=0;i<row.children.length;i++){
+    if(hintUsed && i===hintIndex){
+      row.children[i].textContent = targetWord[i].toUpperCase();
+      row.children[i].classList.add('correct');
+    } else {
+      row.children[i].textContent = inputValue[i] ? inputValue[i].toUpperCase() : '';
+      row.children[i].classList.remove('correct','present','absent','flip');
+    }
+  }
+}
+
+document.addEventListener('keydown',e=>{
+  if(e.key==='Enter') guessWord();
+  else if(e.key==='Backspace') deleteLetter();
+  else if(/^[a-zA-Z]$/.test(e.key)) addLetter(e.key.toLowerCase());
+});
+
+function guessWord(){
+  if(inputValue.length!==targetWord.length) return;
+  const row = grid.children[currentAttempt];
+  const letters = inputValue.split('');
+  const targetLetters = targetWord.split('');
+
+  letters.forEach((letter,i)=>{
+    const tile = row.children[i];
+    setTimeout(()=>{
+      tile.classList.add('flip');
+      if(letter===targetLetters[i]) { 
+        tile.classList.add('correct'); guessedLetters[letter]='correct'; 
+      }
+      else if(targetLetters.includes(letter)) { 
+        tile.classList.add('present'); if(!guessedLetters[letter]) guessedLetters[letter]='present'; 
+      }
+      else { 
+        tile.classList.add('absent'); guessedLetters[letter]='absent'; 
+      }
+      updateKeyboard();
+    },i*150);
+  });
+
+  currentAttempt++;
+  if(inputValue===targetWord){
+    message.textContent="🎉 Well Done! You guessed it!";
+    message.style.color="#6aaa64";
+    hintBtn.disabled = true;
+  } else if(currentAttempt===maxAttempts){
+    message.textContent="😢 Game Over! The word was: "+targetWord.toUpperCase();
+    message.style.color="#ff3b2f";
+    hintBtn.disabled = true;
+  } else {
+    message.textContent="Attempts left: "+(maxAttempts-currentAttempt);
+    message.style.color="#333";
+  }
+  inputValue='';
+}
+
+function updateKeyboard(){
+  Array.from(keyboardDiv.children).forEach(key=>{
+    const l = key.textContent.toLowerCase();
+    if(guessedLetters[l]){
+      key.classList.remove('correct','present','absent');
+      key.classList.add(guessedLetters[l]);
+    }
+    // make hint letter green
+    if(hintUsed && l === targetWord[hintIndex]){
+      key.classList.remove('present','absent');
+      key.classList.add('correct');
+    }
+  });
+}
+
+// Reveal one letter in its correct position (once per game)
+function revealHint(){
+  if(hintUsed) return;
+  const unrevealed = [];
+  for(let i=0;i<targetWord.length;i++){
+    unrevealed.push(i);
+  }
+  hintIndex = unrevealed[Math.floor(Math.random()*unrevealed.length)];
+  hintUsed = true;
+  updateCurrentRow();
+  updateKeyboard();
+}
+
+startNewGame();
+</script>
+</body>
+</html>
